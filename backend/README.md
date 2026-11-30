@@ -104,6 +104,14 @@ python -m app.scripts.load_database data/transactions.csv
 
 اگر `QEYMATBAN_API_KEYS` تنظیم شود، همهٔ endpointهای `/v1/valuations` و `/v1/model/versions` هدر `X-API-Key` معتبر می‌خواهند. چند کلید با کاما جدا می‌شوند.
 
+## قابلیت‌های رقابتی
+
+- `GET /v1/model/accuracy` — دقت منتشرشده: خطای میانه، سهم داخل ۱۰٪ و ۱۵٪، اندازهٔ نمونهٔ بازآزمون (holdout زمانی ۲۰٪). زیر ۱۰ معامله عدد منتشر نمی‌شود.
+- `GET /v1/neighborhoods/{neighborhood}/trend?months=12` — میانهٔ ماهانهٔ قیمت هر متر و درصد تغییر.
+- `POST /v1/valuations/{id}/feedback` — ثبت قیمت واقعی فروش؛ برآورد اولیه بازنویسی نمی‌شود.
+- `POST /v1/valuations/{id}/review` و `GET /v1/review-requests` — صف کارشناسی انسانی.
+- `GET /v1/valuations/{id}/report` — گزارش JSON قابل دانلود با provenance و سلب مسئولیت.
+
 ## لاگ‌ها
 
 لاگ‌ها به‌صورت JSON و یک‌شیء در هر خط با `request_id`، مسیر، status و `duration_ms` نوشته می‌شوند. برای خروجی خوانا در توسعه:

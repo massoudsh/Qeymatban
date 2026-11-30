@@ -1,3 +1,4 @@
+import json
 import os
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -5,28 +6,39 @@ from pathlib import Path
 from typing import Annotated
 
 import pandas as pd
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db import (
     IS_POSTGRES,
     ModelVersion,
     Property,
+    ReviewRequest,
     SessionLocal,
     Valuation,
     ValuationComparable,
+    ValuationFeedback,
     create_tables,
     seed_demo_properties,
     upgrade_postgres_schema,
 )
 from app.logging_config import RequestContextMiddleware, configure_logging
+from app.ml.insights import compute_accuracy, neighborhood_trend
 from app.ml.valuation_service import ValuationService
 from app.schemas.valuation import (
+    AccuracyDisclosure,
     DashboardStatsResponse,
+    FeedbackCreate,
+    FeedbackResponse,
     ModelStatusResponse,
     ModelVersionItem,
     ModelVersionsResponse,
+    NeighborhoodTrendResponse,
     PropertyFeatures,
+    ReviewRequestCreate,
+    ReviewRequestItem,
+    ReviewRequestListResponse,
+    ReviewRequestResponse,
     ValuationHistoryItem,
     ValuationHistoryResponse,
     ValuationRequest,
@@ -255,3 +267,178 @@ def create_valuation(features: ValuationRequest, request: Request) -> ValuationR
     result["market_context"] = _market_context(features)
     result["valuation_id"] = _persist_valuation(features, result)
     return ValuationResponse.model_validate(result)
+
+
+@app.get(
+    "/v1/model/accuracy",
+    response_model=AccuracyDisclosure,
+    dependencies=[Depends(require_api_key)],
+)
+def model_accuracy(request: Request) -> AccuracyDisclosure:
+    """Published accuracy, computed by backtesting the served artifact on recent sales."""
+    service = request.app.state.valuation_service
+    if service is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="مدل آماده نیست؛ ابتدا pipeline آموزش را اجرا کنید",
+        )
+    return AccuracyDisclosure.model_validate(compute_accuracy(service))
+
+
+@app.get(
+    "/v1/neighborhoods/{neighborhood}/trend",
+    response_model=NeighborhoodTrendResponse,
+    dependencies=[Depends(require_api_key)],
+)
+def neighborhood_price_trend(neighborhood: str, months: int = 12) -> NeighborhoodTrendResponse:
+    return NeighborhoodTrendResponse.model_validate(neighborhood_trend(neighborhood, months=max(1, min(months, 60))))
+
+
+def _get_valuation_or_404(session, valuation_id: str) -> tuple[Valuation, Property]:
+    row = (
+        session.query(Valuation, Property)
+        .join(Property, Valuation.property_id == Property.id)
+        .filter(Valuation.id == valuation_id)
+        .first()
+    )
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="ارزش‌گذاری یافت نشد")
+    return row
+
+
+@app.post(
+    "/v1/valuations/{valuation_id}/feedback",
+    response_model=FeedbackResponse,
+    dependencies=[Depends(require_api_key)],
+)
+def submit_feedback(valuation_id: str, payload: FeedbackCreate) -> FeedbackResponse:
+    """Record the price the property actually fetched, closing the correction loop."""
+    with SessionLocal() as session:
+        valuation, _ = _get_valuation_or_404(session, valuation_id)
+        feedback = ValuationFeedback(
+            valuation_id=valuation_id,
+            reported_price=payload.reported_price,
+            notes=payload.notes,
+        )
+        session.add(feedback)
+        session.commit()
+        recorded_at = feedback.created_at.isoformat()
+        error = abs(payload.reported_price - valuation.price_mid) / payload.reported_price
+    return FeedbackResponse(
+        valuation_id=valuation_id,
+        recorded_at=recorded_at,
+        reported_price=payload.reported_price,
+        model_error_percent=error,
+    )
+
+
+@app.post(
+    "/v1/valuations/{valuation_id}/review",
+    response_model=ReviewRequestResponse,
+    dependencies=[Depends(require_api_key)],
+)
+def request_review(valuation_id: str, payload: ReviewRequestCreate) -> ReviewRequestResponse:
+    """Queue a human appraisal for a valuation, the way Kilid and Aloomelk do."""
+    with SessionLocal() as session:
+        _get_valuation_or_404(session, valuation_id)
+        review = ReviewRequest(valuation_id=valuation_id, note=payload.note)
+        session.add(review)
+        session.commit()
+        return ReviewRequestResponse(
+            item=ReviewRequestItem(
+                id=review.id,
+                valuation_id=review.valuation_id,
+                status=review.status,
+                created_at=review.created_at.isoformat(),
+                note=review.note,
+            )
+        )
+
+
+@app.get(
+    "/v1/review-requests",
+    response_model=ReviewRequestListResponse,
+    dependencies=[Depends(require_api_key)],
+)
+def list_review_requests(status_filter: str | None = None, limit: int = 20) -> ReviewRequestListResponse:
+    with SessionLocal() as session:
+        query = session.query(ReviewRequest)
+        if status_filter:
+            query = query.filter(ReviewRequest.status == status_filter)
+        rows = query.order_by(ReviewRequest.created_at.desc()).limit(max(1, min(limit, 100))).all()
+        items = [
+            ReviewRequestItem(
+                id=row.id,
+                valuation_id=row.valuation_id,
+                status=row.status,
+                created_at=row.created_at.isoformat(),
+                note=row.note,
+            )
+            for row in rows
+        ]
+    return ReviewRequestListResponse(items=items)
+
+
+@app.get(
+    "/v1/valuations/{valuation_id}/report",
+    dependencies=[Depends(require_api_key)],
+)
+def valuation_report(valuation_id: str, request: Request) -> Response:
+    """Self-contained JSON report for archival or handing to a client."""
+    with SessionLocal() as session:
+        valuation, property_record = _get_valuation_or_404(session, valuation_id)
+        comparable_rows = (
+            session.query(ValuationComparable, Property)
+            .join(Property, ValuationComparable.comparable_id == Property.id)
+            .filter(ValuationComparable.valuation_id == valuation_id)
+            .order_by(ValuationComparable.rank)
+            .all()
+        )
+        comparables = [
+            {
+                "property_id": link.comparable_id,
+                "title": property_record.title,
+                "neighborhood": property_record.neighborhood,
+                "area_sqm": property_record.area_sqm,
+                "similarity": link.similarity,
+                "rank": link.rank,
+            }
+            for link, property_record in comparable_rows
+        ]
+
+    service = request.app.state.valuation_service
+    accuracy = AccuracyDisclosure.model_validate(compute_accuracy(service)) if service else None
+
+    report = {
+        "report_version": "1.0",
+        "generated_at": datetime.now(UTC).isoformat(),
+        "valuation": {
+            "valuation_id": valuation.id,
+            "created_at": valuation.created_at.isoformat(),
+            "price_low": valuation.price_low,
+            "price_mid": valuation.price_mid,
+            "price_high": valuation.price_high,
+            "confidence_level": valuation.confidence_level,
+            "model_version": valuation.model_version,
+            "feature_contributions": valuation.shap_values,
+        },
+        "property": {
+            "property_id": property_record.id,
+            "title": property_record.title,
+            "neighborhood": property_record.neighborhood,
+            "city": property_record.city,
+            "area_sqm": property_record.area_sqm,
+            "year_built": property_record.year_built,
+            "floor": property_record.floor,
+            "total_floors": property_record.total_floors,
+            "rooms": property_record.rooms,
+        },
+        "comparables": comparables,
+        "accuracy_disclosure": accuracy.model_dump() if accuracy else None,
+        "disclaimer": "این گزارش برآورد آماری است، نه ارزیابی رسمی کارشناس.",
+    }
+    return Response(
+        content=json.dumps(report, ensure_ascii=False, indent=2),
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="qeymatban-{valuation_id}.json"'},
+    )

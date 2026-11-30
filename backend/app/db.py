@@ -124,6 +124,36 @@ class ModelVersion(Base):
     notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
 
+class ValuationFeedback(Base):
+    """Outcome reported after the fact: the price the property actually fetched.
+
+    This is the correction loop rivals offer (an owner editing the estimate);
+    keeping it separate from ``valuations`` means the original estimate is never
+    overwritten, so the model can be scored against reality later.
+    """
+
+    __tablename__ = "valuation_feedback"
+
+    id: Mapped[str] = mapped_column(IdType, primary_key=True, default=lambda: str(uuid.uuid4()))
+    valuation_id: Mapped[str] = mapped_column(ForeignKey("valuations.id", ondelete="CASCADE"), index=True)
+    reported_price: Mapped[float] = mapped_column(Float)
+    notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class ReviewRequest(Base):
+    """Queue entry for a human appraisal, the workflow Kilid and Aloomelk sell."""
+
+    __tablename__ = "review_requests"
+
+    id: Mapped[str] = mapped_column(IdType, primary_key=True, default=lambda: str(uuid.uuid4()))
+    valuation_id: Mapped[str] = mapped_column(ForeignKey("valuations.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 def create_tables() -> None:
     Base.metadata.create_all(bind=engine)
 

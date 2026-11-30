@@ -101,3 +101,62 @@ class DashboardStatsResponse(BaseModel):
     average_confidence: float | None = None
     last_30_days: int
     median_price_mid: float | None = None
+
+
+class AccuracyDisclosure(BaseModel):
+    """Published model accuracy, the way Zillow and HouseCanary report theirs."""
+
+    evaluated_at: str
+    model_version: str | None = None
+    sample_size: int
+    median_absolute_percentage_error: float | None = None
+    mean_absolute_percentage_error: float | None = None
+    within_10_percent: float | None = None
+    within_15_percent: float | None = None
+    hit_rate: float | None = None
+    benchmark: str
+
+
+class TrendPoint(BaseModel):
+    month: str
+    median_price_per_sqm: float
+    sample_size: int
+
+
+class NeighborhoodTrendResponse(BaseModel):
+    neighborhood: str
+    points: list[TrendPoint]
+    change_percent: float | None = None
+    source: str
+
+
+class FeedbackCreate(BaseModel):
+    reported_price: float = Field(gt=0)
+    notes: str | None = Field(default=None, max_length=500)
+
+
+class FeedbackResponse(BaseModel):
+    valuation_id: str
+    recorded_at: str
+    reported_price: float
+    model_error_percent: float | None = None
+
+
+class ReviewRequestCreate(BaseModel):
+    note: str | None = Field(default=None, max_length=500)
+
+
+class ReviewRequestItem(BaseModel):
+    id: str
+    valuation_id: str
+    status: str
+    created_at: str
+    note: str | None = None
+
+
+class ReviewRequestResponse(BaseModel):
+    item: ReviewRequestItem
+
+
+class ReviewRequestListResponse(BaseModel):
+    items: list[ReviewRequestItem]
