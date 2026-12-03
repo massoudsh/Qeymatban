@@ -153,6 +153,23 @@ docker run --rm qeymatban-backend:dev
 - **درخواست کارشناسی:** صف کارشناسی انسانی برای هر ارزش‌گذاری.
 - **گزارش قابل دانلود:** JSON کامل شامل ورودی‌ها، بازه، سهم ویژگی‌ها، comparables و سلب مسئولیت.
 
+## مدل و داده
+
+- **موقعیت در مدل:** کدگذاری محله با میانهٔ قیمت هر متر، به‌همراه فاصله تا مترو/شریانی/پارک و تراکم نقاط مهم از جدول `points_of_interest`.
+- **تعدیل زمانی:** فایل‌های مشابه با شاخص ماهانهٔ بازار به تاریخ ارزش‌گذاری تعدیل می‌شوند؛ `months_of_supply` هم گزارش می‌شود.
+- **امتیاز اطمینان واقعی:** از پراکندگی مشابه‌ها، تراکم داده، فاصله از توزیع آموزش و کامل‌بودن ورودی؛ زیر آستانه، عدد منتشر نمی‌شود.
+- **شبکهٔ تعدیل فایل مشابه:** دلتای هر ویژگی بین ملک و فایل مشابه.
+- **اجاره و بازده:** مدل جداگانه روی `rental_listings` و محاسبهٔ بازده ناخالص.
+
+ورود داده:
+
+```bash
+python -m app.scripts.import_points_of_interest pois.csv
+python -m app.scripts.import_transactions raw.csv data/transactions.csv --to-database
+python -m app.scripts.import_rentals rentals.csv
+python -m app.scripts.retrain --output-dir models --promote
+```
+
 ## امنیت و ارزیابی کیفیت
 
 - `gitleaks` روی هر push اجرا می‌شود؛ کلیدها فقط در env سمت سرور نگه داشته می‌شوند.

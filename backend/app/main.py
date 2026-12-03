@@ -23,13 +23,16 @@ from app.db import (
     upgrade_postgres_schema,
 )
 from app.logging_config import RequestContextMiddleware, configure_logging
-from app.ml.insights import compute_accuracy, neighborhood_trend
+from app.ml.dataset import load_points_of_interest
+from app.ml.insights import compute_accuracy, neighborhood_supply, neighborhood_trend
+from app.ml.location import location_features
 from app.ml.valuation_service import ValuationService
 from app.schemas.valuation import (
     AccuracyDisclosure,
     DashboardStatsResponse,
     FeedbackCreate,
     FeedbackResponse,
+    MarketSupplyResponse,
     ModelStatusResponse,
     ModelVersionItem,
     ModelVersionsResponse,
@@ -116,6 +119,20 @@ def _market_context(features: ValuationRequest) -> dict:
     }
 
 
+def _request_frame(features: ValuationRequest) -> pd.DataFrame:
+    """Build the single-row frame the engine expects, including location features.
+
+    Coordinates are optional. When present the POI reference table turns them into
+    distance and density features; when absent those columns stay null and the
+    engine imputes them while lowering confidence.
+    """
+    row = PropertyFeatures.model_validate(features.model_dump()).model_dump()
+    row["neighborhood"] = features.neighborhood
+    row["city"] = features.city
+    row.update(location_features(features.latitude, features.longitude, load_points_of_interest()))
+    return pd.DataFrame([row])
+
+
 def _persist_valuation(features: ValuationRequest, result: dict) -> str:
     with SessionLocal() as session:
         property_record = Property(**features.model_dump())
@@ -128,6 +145,7 @@ def _persist_valuation(features: ValuationRequest, result: dict) -> str:
             price_mid=result["price_mid"],
             price_high=result["price_high"],
             confidence_level=result["confidence_level"],
+            confidence_factors=result.get("confidence_factors"),
             shap_values=result["feature_contributions"],
             model_version=result["model_version"],
         )
@@ -261,10 +279,17 @@ def create_valuation(features: ValuationRequest, request: Request) -> ValuationR
             detail="مدل آماده نیست؛ ابتدا pipeline آموزش را اجرا کنید",
         )
 
-    feature_frame = pd.DataFrame([PropertyFeatures.model_validate(features.model_dump()).model_dump()])
+    feature_frame = _request_frame(features)
     result = service.valuate(feature_frame)
-    result["price_per_sqm"] = result["price_mid"] / features.area_sqm
     result["market_context"] = _market_context(features)
+
+    if not result.get("supported", True):
+        # Refusing to price is a real outcome, not an error: return the reasons
+        # and skip persistence so no unsupported estimate enters the history.
+        result["valuation_id"] = None
+        return ValuationResponse.model_validate(result)
+
+    result["price_per_sqm"] = result["price_mid"] / features.area_sqm
     result["valuation_id"] = _persist_valuation(features, result)
     return ValuationResponse.model_validate(result)
 
@@ -292,6 +317,16 @@ def model_accuracy(request: Request) -> AccuracyDisclosure:
 )
 def neighborhood_price_trend(neighborhood: str, months: int = 12) -> NeighborhoodTrendResponse:
     return NeighborhoodTrendResponse.model_validate(neighborhood_trend(neighborhood, months=max(1, min(months, 60))))
+
+
+@app.get(
+    "/v1/neighborhoods/{neighborhood}/supply",
+    response_model=MarketSupplyResponse,
+    dependencies=[Depends(require_api_key)],
+)
+def neighborhood_supply_endpoint(neighborhood: str) -> MarketSupplyResponse:
+    """Active listings against the recent sales rate, the usual months-of-supply read."""
+    return MarketSupplyResponse.model_validate(neighborhood_supply(neighborhood))
 
 
 def _get_valuation_or_404(session, valuation_id: str) -> tuple[Valuation, Property]:

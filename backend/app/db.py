@@ -52,6 +52,10 @@ class Property(Base):
     view_score: Mapped[int] = mapped_column(Integer)
     access_score: Mapped[int] = mapped_column(Integer)
     listed_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Coordinates are optional: the model imputes and lowers confidence when they
+    # are absent, but they are the strongest single predictor when present.
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     # Standardized feature vector for comparable lookups. Stored as JSON so the
     # same ORM works on SQLite and PostgreSQL; a pgvector column can replace it
     # later without changing the write path.
@@ -62,6 +66,7 @@ class Property(Base):
 
     transactions: Mapped[list[Transaction]] = relationship(back_populates="property", cascade="all, delete-orphan")
     valuations: Mapped[list[Valuation]] = relationship(back_populates="property", cascade="all, delete-orphan")
+    rentals: Mapped[list[RentalListing]] = relationship(cascade="all, delete-orphan")
 
 
 class Transaction(Base):
@@ -84,6 +89,8 @@ class Valuation(Base):
     price_mid: Mapped[float] = mapped_column(Float)
     price_high: Mapped[float] = mapped_column(Float)
     confidence_level: Mapped[float] = mapped_column(Float, default=0.8)
+    # Per-factor confidence breakdown, stored so a past estimate can be audited.
+    confidence_factors: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     shap_values: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     model_version: Mapped[str] = mapped_column(String(100), default="unversioned")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
@@ -154,6 +161,36 @@ class ReviewRequest(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class PointOfInterest(Base):
+    """Reference geography for micro-location features (metro, arterial, park, ...).
+
+    Kept as a table rather than a hard-coded list so the reference data can be
+    imported and updated without shipping a new model.
+    """
+
+    __tablename__ = "points_of_interest"
+
+    id: Mapped[str] = mapped_column(IdType, primary_key=True, default=lambda: str(uuid.uuid4()))
+    name: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(30), index=True)
+    city: Mapped[str] = mapped_column(String(100), default="تهران", index=True)
+    latitude: Mapped[float] = mapped_column(Float)
+    longitude: Mapped[float] = mapped_column(Float)
+
+
+class RentalListing(Base):
+    """Asking or achieved monthly rent, the training data for the rental model."""
+
+    __tablename__ = "rental_listings"
+
+    id: Mapped[str] = mapped_column(IdType, primary_key=True, default=lambda: str(uuid.uuid4()))
+    property_id: Mapped[str] = mapped_column(ForeignKey("properties.id", ondelete="CASCADE"), index=True)
+    monthly_rent: Mapped[float] = mapped_column(Float)
+    listed_date: Mapped[date] = mapped_column(Date, index=True)
+    source: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    property: Mapped[Property] = relationship(back_populates="rentals")
+
+
 def create_tables() -> None:
     Base.metadata.create_all(bind=engine)
 
@@ -166,12 +203,15 @@ def upgrade_postgres_schema() -> list[str]:
         "properties": {
             "listed_price": "ALTER TABLE properties ADD COLUMN IF NOT EXISTS listed_price NUMERIC(16,0)",
             "feature_embedding": "ALTER TABLE properties ADD COLUMN IF NOT EXISTS feature_embedding JSONB",
+            "latitude": "ALTER TABLE properties ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION",
+            "longitude": "ALTER TABLE properties ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION",
             "status": "ALTER TABLE properties ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active'",
             "created_at": "ALTER TABLE properties ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now()",
             "updated_at": "ALTER TABLE properties ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now()",
         },
         "valuations": {
             "confidence_level": "ALTER TABLE valuations ADD COLUMN IF NOT EXISTS confidence_level NUMERIC(4,3) NOT NULL DEFAULT 0.8",
+            "confidence_factors": "ALTER TABLE valuations ADD COLUMN IF NOT EXISTS confidence_factors JSONB",
             "created_at": "ALTER TABLE valuations ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now()",
         },
     }

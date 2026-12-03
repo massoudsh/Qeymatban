@@ -192,3 +192,61 @@ def test_report_export_is_complete_json(client):
     assert report["valuation"]["feature_contributions"]
     assert report["accuracy_disclosure"]["sample_size"] > 0
     assert report["disclaimer"]
+
+
+def test_valuation_accepts_coordinates(client):
+    response = client.post(
+        "/v1/valuations",
+        json={
+            "title": "واحد با مختصات",
+            "neighborhood": "پونک",
+            "city": "تهران",
+            "area_sqm": 95,
+            "year_built": 1396,
+            "floor": 2,
+            "total_floors": 7,
+            "rooms": 2,
+            "has_parking": True,
+            "has_elevator": True,
+            "has_storage": False,
+            "renovated": False,
+            "light_score": 4,
+            "view_score": 3,
+            "access_score": 4,
+            "latitude": 35.7448,
+            "longitude": 51.3753,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["supported"] is True
+    assert payload["confidence_factors"]
+
+
+def test_valuation_rejects_out_of_range_coordinates(client):
+    response = client.post(
+        "/v1/valuations",
+        json={
+            "area_sqm": 90,
+            "year_built": 1396,
+            "floor": 2,
+            "total_floors": 6,
+            "rooms": 2,
+            "light_score": 4,
+            "view_score": 3,
+            "access_score": 4,
+            "latitude": 120,
+            "longitude": 51.4,
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_neighborhood_supply_endpoint(client):
+    payload = client.get("/v1/neighborhoods/پونک/supply").json()
+
+    assert payload["neighborhood"] == "پونک"
+    assert payload["sales_last_12_months"] >= 0
+    assert "source" in payload

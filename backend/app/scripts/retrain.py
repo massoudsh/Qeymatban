@@ -22,7 +22,7 @@ from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error
 from sqlalchemy import select
 
 from app.db import ModelVersion, SessionLocal, create_tables
-from app.ml.dataset import training_frame_from_db
+from app.ml.dataset import rental_frame_from_db, training_frame_from_db
 from app.ml.pricing_pipeline import FEATURE_COLUMNS, MODEL_FAMILIES
 from app.ml.valuation_service import ValuationService
 
@@ -67,7 +67,13 @@ def _record(entry: ModelVersion, promoted: bool, notes: str) -> ModelVersion:
     return entry
 
 
-def _train_candidate(frame: pd.DataFrame, output_dir: Path, version: str, model_family: str) -> tuple[ValuationService, dict]:
+def _train_candidate(
+    frame: pd.DataFrame,
+    output_dir: Path,
+    version: str,
+    model_family: str,
+    rental_frame: pd.DataFrame | None = None,
+) -> tuple[ValuationService, dict]:
     if "sold_date" in frame:
         frame = frame.sort_values("sold_date")
     split = max(1, int(len(frame) * 0.8))
@@ -76,7 +82,7 @@ def _train_candidate(frame: pd.DataFrame, output_dir: Path, version: str, model_
         raise ValueError("Validation set is empty; import more transactions")
 
     service = ValuationService(model_version=version, model_family=model_family)
-    service.fit(train_frame)
+    service.fit(train_frame, rental_frame=rental_frame)
     predictions = service.pricing_model.predict(validation_frame)
     metrics = {
         "model_version": version,
@@ -123,8 +129,16 @@ def retrain(
     if len(frame) < min_rows:
         raise ValueError(f"Need at least {min_rows} rows, found {len(frame)}")
 
+    # Rentals are optional: without them the rental model simply stays unfitted.
+    rental_frame = None
+    if data_path is None:
+        try:
+            rental_frame = rental_frame_from_db()
+        except ValueError:
+            rental_frame = None
+
     version = version or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    _, metrics = _train_candidate(frame, output_dir, version, model_family)
+    _, metrics = _train_candidate(frame, output_dir, version, model_family, rental_frame)
 
     current = _current_promoted()
     candidate_mape = float(metrics["mape"])

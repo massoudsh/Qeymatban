@@ -1,9 +1,9 @@
 """Load canonical training rows from the database and maintain feature embeddings.
 
-The valuation engine trains on ``FEATURE_COLUMNS`` plus ``sold_price``, keyed by
-``neighborhood`` and ``sold_date`` for the temporal and neighborhood splits.
-Those columns live across ``properties`` and ``transactions``, so this module is
-the single place that joins them into the frame the model expects.
+The valuation engine trains on structural attributes plus neighborhood encoding
+and, when coordinates exist, micro-location features. Those live across
+``properties``, ``transactions`` and ``points_of_interest``, so this module is the
+single place that assembles the frame the models expect.
 """
 
 from __future__ import annotations
@@ -14,20 +14,38 @@ import numpy as np
 import pandas as pd
 from sqlalchemy import select
 
-from app.db import Property, SessionLocal, Transaction
+from app.db import PointOfInterest, Property, RentalListing, SessionLocal, Transaction
 
-# Features are normalized to a unit vector so cosine distance behaves like the
-# in-process comparables finder.
 EMBEDDING_DIMENSIONS = 12
 
 
-def training_frame_from_db(min_rows: int = 0) -> pd.DataFrame:
-    """Return one row per transaction joined with its property attributes.
+def load_points_of_interest() -> list[dict]:
+    """POI reference rows used to derive distance and density features."""
+    with SessionLocal() as session:
+        rows = session.scalars(select(PointOfInterest)).all()
+        return [
+            {
+                "kind": row.kind,
+                "latitude": float(row.latitude),
+                "longitude": float(row.longitude),
+            }
+            for row in rows
+        ]
 
-    Columns: ``id`` (transaction id), ``property_id``, ``neighborhood``, ``city``,
-    ``sold_date``, ``sold_price``, ``source`` and every model feature.
-    """
-    from app.ml.pricing_pipeline import FEATURE_COLUMNS
+
+def _location_columns(property_record: Property, pois: list[dict]) -> dict[str, float | None]:
+    from app.ml.location import location_features
+
+    latitude = getattr(property_record, "latitude", None)
+    longitude = getattr(property_record, "longitude", None)
+    return location_features(latitude, longitude, pois)
+
+
+def training_frame_from_db(min_rows: int = 0) -> pd.DataFrame:
+    """One row per transaction joined with its property attributes and location."""
+    from app.ml.pricing_pipeline import STRUCTURAL_FEATURES
+
+    pois = load_points_of_interest()
 
     with SessionLocal() as session:
         rows = session.execute(
@@ -45,8 +63,9 @@ def training_frame_from_db(min_rows: int = 0) -> pd.DataFrame:
             "sold_price": float(transaction.sold_price),
             "source": transaction.source or "database",
         }
-        for column in FEATURE_COLUMNS:
+        for column in STRUCTURAL_FEATURES:
             record[column] = getattr(property_record, column)
+        record.update(_location_columns(property_record, pois))
         records.append(record)
 
     frame = pd.DataFrame(records)
@@ -54,6 +73,40 @@ def training_frame_from_db(min_rows: int = 0) -> pd.DataFrame:
         raise ValueError("No transactions in the database; import data before training")
     if len(frame) < min_rows:
         raise ValueError(f"Need at least {min_rows} transactions, found {len(frame)}")
+    return frame
+
+
+def rental_frame_from_db(min_rows: int = 0) -> pd.DataFrame:
+    """One row per rental listing, with the property attributes the model uses."""
+    from app.ml.pricing_pipeline import STRUCTURAL_FEATURES
+
+    pois = load_points_of_interest()
+    with SessionLocal() as session:
+        rows = session.execute(
+            select(RentalListing, Property).join(Property, RentalListing.property_id == Property.id)
+        ).all()
+
+    records: list[dict[str, object]] = []
+    for listing, property_record in rows:
+        record: dict[str, object] = {
+            "id": str(listing.id),
+            "property_id": str(property_record.id),
+            "neighborhood": property_record.neighborhood,
+            "city": property_record.city,
+            "listed_date": listing.listed_date.isoformat(),
+            "monthly_rent": float(listing.monthly_rent),
+            "sold_price": float(property_record.listed_price or 0.0),
+        }
+        for column in STRUCTURAL_FEATURES:
+            record[column] = getattr(property_record, column)
+        record.update(_location_columns(property_record, pois))
+        records.append(record)
+
+    frame = pd.DataFrame(records)
+    if frame.empty:
+        raise ValueError("No rental listings in the database")
+    if len(frame) < min_rows:
+        raise ValueError(f"Need at least {min_rows} rental listings, found {len(frame)}")
     return frame
 
 

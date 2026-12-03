@@ -79,6 +79,8 @@ def load_transactions(
                 light_score=int(row["light_score"]),
                 view_score=int(row["view_score"]),
                 access_score=int(row["access_score"]),
+                latitude=float(row["latitude"]) if "latitude" in frame.columns and not pd.isna(row["latitude"]) else None,
+                longitude=float(row["longitude"]) if "longitude" in frame.columns and not pd.isna(row["longitude"]) else None,
                 status="sold",
                 feature_embedding=compute_embedding(
                     {key: float(value) for key, value in features.items()}

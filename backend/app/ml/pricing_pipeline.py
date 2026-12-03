@@ -3,7 +3,11 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 
-FEATURE_COLUMNS = [
+from .features import NEIGHBORHOOD_FEATURE, NeighborhoodEncoder
+from .location import LOCATION_FEATURES
+
+# Structural attributes every property has.
+STRUCTURAL_FEATURES = [
     "area_sqm",
     "year_built",
     "floor",
@@ -17,6 +21,14 @@ FEATURE_COLUMNS = [
     "view_score",
     "access_score",
 ]
+
+# Kept as the public alias used across scripts and the import schema.
+FEATURE_COLUMNS = STRUCTURAL_FEATURES
+
+# Everything a model may train on. Location features are included only when the
+# training frame actually carries them, so artifacts stay compatible with data
+# that predates coordinate collection.
+MODEL_FEATURES = [*STRUCTURAL_FEATURES, NEIGHBORHOOD_FEATURE, *LOCATION_FEATURES]
 
 MODEL_FAMILIES = ("xgboost", "catboost", "lightgbm", "tabpfn")
 
@@ -66,7 +78,12 @@ def create_regressor(model_family: str):
 
 
 class PricingModel:
-    """A selected tabular regressor used by the valuation engine."""
+    """A selected tabular regressor plus the encoding needed to feed it.
+
+    ``feature_names`` is recorded on the artifact so a model trained without
+    coordinates still predicts, and one trained with them does not silently drop
+    them at serving time.
+    """
 
     def __init__(self, model_family: str = "xgboost") -> None:
         if model_family not in MODEL_FAMILIES:
@@ -74,14 +91,54 @@ class PricingModel:
         self.model_family = model_family
         self.model = create_regressor(model_family)
         self.feature_baseline: pd.Series | None = None
+        self.feature_defaults: dict[str, float] = {}
+        self.feature_names: list[str] = list(STRUCTURAL_FEATURES)
+        self.encoder = NeighborhoodEncoder()
+
+    def transform(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Add encoded columns to a raw frame without touching the model."""
+        return self.encoder.transform(df)
 
     def fit(self, df: pd.DataFrame, target_col: str = "sold_price") -> None:
-        features = df[FEATURE_COLUMNS]
-        self.feature_baseline = features.median(numeric_only=True).reindex(FEATURE_COLUMNS).fillna(0)
+        self.encoder.fit(df, target_col)
+        enriched = self.encoder.transform(df)
+
+        # Train on a feature only when the data actually contains it; a column
+        # that is entirely missing would otherwise be filled with a constant and
+        # the model would claim to use something it never saw.
+        available = [
+            column for column in MODEL_FEATURES if column in enriched.columns and enriched[column].notna().any()
+        ]
+        self.feature_names = available or list(STRUCTURAL_FEATURES)
+
+        features = enriched[self.feature_names]
+        self.feature_baseline = features.median(numeric_only=True).reindex(self.feature_names).fillna(0)
+        self.feature_defaults = {key: float(value) for key, value in self.feature_baseline.items()}
         self.model.fit(features, df[target_col])
 
+    def prepare(self, df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+        """Build the model matrix and report which columns had to be imputed.
+
+        Imputation is explicit because it is a real loss of information: the
+        confidence model counts these columns and lowers the score.
+        """
+        enriched = self.transform(df)
+        matrix = pd.DataFrame(index=enriched.index)
+        imputed: list[str] = []
+        for column in self.feature_names:
+            if column in enriched.columns and enriched[column].notna().all():
+                matrix[column] = enriched[column]
+            elif column in enriched.columns:
+                matrix[column] = enriched[column].fillna(self.feature_defaults.get(column, 0.0))
+                imputed.append(column)
+            else:
+                matrix[column] = self.feature_defaults.get(column, 0.0)
+                imputed.append(column)
+        return matrix, imputed
+
     def predict(self, df: pd.DataFrame) -> np.ndarray:
-        return np.asarray(self.model.predict(df[FEATURE_COLUMNS]))
+        matrix, _ = self.prepare(df)
+        return np.asarray(self.model.predict(matrix))
 
     def save(self, path: str) -> None:
         joblib.dump(self, path)
@@ -93,3 +150,6 @@ class PricingModel:
         self.model_family = loaded.model_family
         self.model = loaded.model
         self.feature_baseline = loaded.feature_baseline
+        self.feature_defaults = getattr(loaded, "feature_defaults", {})
+        self.feature_names = getattr(loaded, "feature_names", list(STRUCTURAL_FEATURES))
+        self.encoder = getattr(loaded, "encoder", NeighborhoodEncoder())

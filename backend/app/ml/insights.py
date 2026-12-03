@@ -9,7 +9,7 @@ thin the functions return ``None`` rather than an invented number.
 from __future__ import annotations
 
 import statistics
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import numpy as np
 import pandas as pd
@@ -113,4 +113,34 @@ def neighborhood_trend(neighborhood: str, months: int = 12) -> dict[str, object]
         "points": series,
         "change_percent": change,
         "source": "معاملات ثبت‌شده در دیتابیس" if series else "دادهٔ کافی برای این محله وجود ندارد",
+    }
+
+def neighborhood_supply(neighborhood: str, months: int = 12) -> dict[str, object]:
+    """Active listings against the recent sales rate.
+
+    Months of supply is the standard read on whether a district is a buyer's or a
+    seller's market, and it is the context a broker needs to interpret a price.
+    """
+    cutoff = date.today().replace(year=date.today().year - 1)
+    with SessionLocal() as session:
+        active = (
+            session.query(Property)
+            .filter(Property.neighborhood == neighborhood, Property.status == "active")
+            .count()
+        )
+        sales = (
+            session.query(Transaction)
+            .join(Property, Transaction.property_id == Property.id)
+            .filter(Property.neighborhood == neighborhood, Transaction.sold_date >= cutoff)
+            .count()
+        )
+
+    monthly_rate = sales / months if months else 0
+    months_of_supply = (active / monthly_rate) if monthly_rate > 0 else None
+    return {
+        "neighborhood": neighborhood,
+        "active_listings": active,
+        "sales_last_12_months": sales,
+        "months_of_supply": months_of_supply,
+        "source": "آگهی‌های فعال و معاملات ثبت‌شده" if (active or sales) else "داده‌ای برای این محله ثبت نشده است",
     }
