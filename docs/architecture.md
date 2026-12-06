@@ -1,76 +1,66 @@
-# معماری فنی Qeymatban
+# Architecture
 
-این سند تصمیم‌های فنی تأییدشده برای فاز اول پروژه را ثبت می‌کند.
+One page: how a valuation request flows through the system, and what each
+component is responsible for.
 
-## نمای کلی
+## Data flow
 
 ```
-Next.js (پنل/فرانت)  →  FastAPI (Python, API + مدل ارزش‌گذاری)  →  PostgreSQL + PostGIS
+                    ┌──────────────────────────────────────────────┐
+  Broker / API      │  Next.js dashboard (RTL, standalone build)   │
+  client  ─────────►│  app/api/valuations  (server-side BFF)       │
+                    └───────────────────┬──────────────────────────┘
+                                        │ QEYMATBAN_API_URL + X-API-Key
+                                        ▼
+                    ┌──────────────────────────────────────────────┐
+                    │  FastAPI  (backend/app/main.py)              │
+                    │  ├─ require_api_key    optional auth         │
+                    │  ├─ RequestContextMiddleware  request id/log │
+                    │  └─ POST /v1/valuations                      │
+                    └───────────────────┬──────────────────────────┘
+                                        ▼
+                    ┌──────────────────────────────────────────────┐
+                    │  ValuationService  (app/ml/)                 │
+                    │  ├─ PricingModel      XGBoost point estimate │
+                    │  ├─ UncertaintyEstimator  quantile band      │
+                    │  ├─ ComparablesFinder  cosine neighbours     │
+                    │  └─ explain_prediction  SHAP contributions   │
+                    └───────────────────┬──────────────────────────┘
+                                        ▼
+                    ┌──────────────────────────────────────────────┐
+                    │  PostgreSQL  (properties, transactions,      │
+                    │  valuations, valuation_comparables,          │
+                    │  model_versions)                             │
+                    └──────────────────────────────────────────────┘
 ```
 
-## بک‌اند و مدل ارزش‌گذاری — Python / FastAPI
+## Components
 
-هسته محصول «توضیح‌پذیری قیمت» است، پس این بخش مهم‌ترین لایه پروژه است:
-
-| مؤلفه | ابزار | نقش |
+| Component | Path | Responsibility |
 |---|---|---|
-| مدل قیمت پایه | XGBoost / LightGBM | پیش‌بینی قیمت روی داده تابولار (متراژ، سن بنا، طبقه، محله، ...) |
-| فایل‌های مشابه (comparables) | Embeddings + Nearest Neighbor | یافتن نزدیک‌ترین فایل‌های واقعی به ملک هدف برای مقایسه |
-| بازه عدم قطعیت | Quantile Regression یا Conformal Prediction | تولید بازه قیمت به‌جای یک عدد قطعی |
-| تفسیرپذیری | SHAP | توضیح سهم هر ویژگی (نور، طبقه، ویو، پارکینگ و...) در قیمت نهایی |
-| API سرویس‌دهی | FastAPI | serving مدل + endpoint های B2B/SaaS و API مالی |
+| API | `backend/app/main.py` | HTTP surface, auth, persistence of each valuation |
+| Logging | `backend/app/logging_config.py` | JSON logs, per-request id, duration |
+| Valuation engine | `backend/app/ml/valuation_service.py` | Orchestrates price, interval, comparables, explanations |
+| Dataset access | `backend/app/ml/dataset.py` | Joins transactions to properties, feature embeddings |
+| Retraining | `backend/app/scripts/retrain.py` | Trains, compares to current, promotes or rejects, rollback |
+| Evaluation | `backend/app/scripts/evaluate.py` | Golden-dataset regression gate with thresholds |
+| Import | `backend/app/scripts/import_transactions.py`, `load_database.py` | Validate CSV, then load into the database |
+| Dashboard | `frontend/app/` | RTL panel, history and KPIs, printable report |
 
-## فرانت‌اند — Next.js
+## Model lifecycle
 
-داشبورد دفاتر املاک و پلتفرم‌های آگهی: نمایش بازه قیمت، فایل‌های مشابه، نمودار سهم ویژگی‌ها. پشتیبانی کامل RTL/فارسی.
+1. `import_transactions` validates a partner export and writes a canonical CSV.
+2. `load_database` inserts properties and transactions, computing feature embeddings.
+3. `retrain` trains a versioned artifact, records metrics in `model_versions`, and
+   promotes it only when MAPE is not worse than the current version (2% tolerance).
+4. `evaluate` scores the promoted artifact against a golden dataset and exits
+   non-zero when a threshold is missed.
+5. `retrain --rollback` re-promotes the previous version; the API loads
+   `models/current.joblib` at startup.
 
-## دیتابیس — PostgreSQL + PostGIS
+## Trust boundaries
 
-داده ساختاریافته ملک، معامله و ویژگی‌ها در PostgreSQL؛ پسوند PostGIS برای پرس‌وجوهای جغرافیایی (محله، خیابان، فاصله تا نقاط مرجع) که ورودی مستقیم مدل ارزش‌گذاری هستند.
-
-## قابلیت‌های متمایز نسبت به بازار ایران
-
-- **زمینهٔ محله و قیمت هر متر:** نتیجه علاوه بر بازهٔ کل، قیمت هر متر، محله، تعداد نمونه و منبع زمینه را نشان می‌دهد.
-- **اعتماد و provenance:** confidence، نسخهٔ مدل و زمان اندازه‌گیری زمینهٔ بازار کنار نتیجه ثبت می‌شوند.
-- **سناریوهای تصمیم:** کاربر می‌تواند اثر تقریبی بازسازی یا فروش سریع را بدون ادعای آموزش مجدد مدل مقایسه کند.
-- **گزارش قابل چاپ:** نتیجه برای ارائه به مشتری یا بایگانی دفتر با یک action چاپ آماده است.
-- **داشبورد داده‌محور:** تاریخچه و KPIها از API واقعی می‌آیند، نه دادهٔ ثابت UI.
-
-## عملیات داده و مدل
-
-- `import_transactions.py` صادرات معاملات را به schema آموزشی canonical تبدیل می‌کند و تاریخ، شناسه، بازهٔ سال ساخت، طبقه و امتیازهای کیفی را اعتبارسنجی می‌کند.
-- `benchmark_models.py --data <csv>` benchmark را روی دادهٔ واقعیِ اعتبارسنجی‌شده اجرا می‌کند؛ نبودن `--data` فقط برای تست pipeline از دادهٔ مصنوعی استفاده می‌کند.
-- `train_model.py --promote` artifact نسخه‌دار و metadata شامل SHA-256 داده را تولید و نسخهٔ انتخاب‌شده را به `models/current.joblib` تبدیل می‌کند.
-- دادهٔ مصنوعی برای اعتبارسنجی فنی است و نباید برای تصمیم قیمت‌گذاری production استفاده شود.
-
-## استقرار با Docker
-
-- `compose.yaml` سه سرویس دارد: `db` (تصویر چندمعماری `postgres:16`)، `backend` (FastAPI) و `frontend` (Next.js standalone). کد فعلی به PostGIS/pgvector وابسته نیست؛ برای schema جغرافیایی از `compose.geo.yaml` استفاده می‌شود.
-- تصویر backend چندمرحله‌ای است: وابستگی‌ها در venv ساخته و به تصویر نهایی منتقل می‌شوند؛ اپ با کاربر غیرروت اجرا می‌شود و entrypoint مالکیت volumeهای `models` و `appdata` را اصلاح و تا آماده‌شدن PostgreSQL صبر می‌کند.
-- تصویر frontend از خروجی `output: "standalone"` استفاده می‌کند و healthcheck آن روی `/api/health` است؛ این route مستقل از API اصلی پاسخ می‌دهد.
-- تصویر دیتابیس پیش‌فرض official `postgres:16` است و اسکریپت init فقط `pgcrypto` را می‌سازد. override اختیاری `compose.geo.yaml` تصویر `postgis/postgis` را با `pgvector` فعال می‌کند؛ چون آن تصویر فقط amd64 است، در ARM شبیه‌سازی و کند است.
-- تصویر backend هیچ بستهٔ apt ندارد؛ wheel رسمی XGBoost `libgomp` را همراه دارد. فقط target `benchmark` برای LightGBM به `libgomp1` نیاز دارد.
-- جدول‌ها با `Base.metadata.create_all` ساخته می‌شوند؛ `001_init.sql` نسخهٔ کامل جغرافیایی است و به‌دلیل `location NOT NULL` نباید پیش از ORM روی محیط فعلی اجرا شود.
-- پورت دیتابیس منتشر نمی‌شود؛ پورت API و پنل با `BACKEND_PORT`/`FRONTEND_PORT` قابل تنظیم است.
-- تصویر runtime شامل TabPFN/PyTorch است؛ برای کاهش حجم می‌توان `tabpfn` را از requirements حذف کرد.
-
-## پاک‌سازی ساختار
-
-- `frontend/next.config.mjs` حذف شد؛ `frontend/next.config.ts` تنها منبع تنظیمات Next.js است.
-- کامپوننت‌های UI مشترک در `frontend/components/ui/` نگه داشته شدند و flow ارزش‌گذاری در `/valuation` متمرکز است.
-
-## وضعیت پیاده‌سازی
-
-- [x] تصمیم stack نهایی شد
-- [x] FastAPI با endpoint ارزش‌گذاری، model status و API key
-- [x] پنل Next.js مدرن و RTL با proxy امن سمت سرور
-- [x] طراحی schema اولیه PostgreSQL/PostGIS
-- [x] pipeline اولیه مدل قیمت‌گذاری و artifact نسخه‌دار
-- [x] import/validation داده و گزارش MAE/MAPE آموزش
-- [x] CI برای تست backend و type-check frontend
-- [x] اتصال persistence API به دیتابیس برای ذخیره property و valuation
-- [x] سازگاری ORM با PostgreSQL (`uuid`, `DATABASE_URL`) و upgrade بدون حذف داده برای schema قدیمی
-- [x] endpointهای تاریخچه و آمار داشبورد و اتصال داشبورد به داده‌های واقعی
-- [x] benchmark تکرارپذیر XGBoost/CatBoost/LightGBM/TabPFN با دادهٔ mock و split زمانی/محله‌ای
-- [ ] تأمین داده واقعی معاملات، اجرای benchmark واقعی و آموزش مدل production
-- [ ] استقرار production و زمان‌بندی retrain دوره‌ای
+- The browser never sees the API key; only the Next.js server-side routes hold it.
+- Data files and model artifacts are never committed (see `.gitignore`).
+- The model artifact is loaded from disk at startup, so artifact integrity is a
+  deployment concern rather than a runtime one.
