@@ -104,6 +104,28 @@ python -m app.scripts.load_database data/transactions.csv
 
 اگر `QEYMATBAN_API_KEYS` تنظیم شود، همهٔ endpointهای `/v1/valuations` و `/v1/model/versions` هدر `X-API-Key` معتبر می‌خواهند. چند کلید با کاما جدا می‌شوند.
 
+## مدل: موقعیت، زمان، اطمینان، تعدیل و اجاره
+
+- `neighborhood_encoded` میانهٔ قیمت هر متر محله است که در آموزش محاسبه و در artifact ذخیره می‌شود؛ محلهٔ نادیده با fallback سراسری کدگذاری می‌شود.
+- ویژگی‌های مکانی (`metro_distance_km`, `arterial_distance_km`, `park_distance_km`, `poi_density`) از جدول `points_of_interest` و مختصات ملک ساخته می‌شوند. مختصات اختیاری است؛ نبودش باعث جای‌گذاری و کاهش اطمینان می‌شود.
+- `MarketIndex` هر فایل مشابه را با شاخص ماهانهٔ بازار به تاریخ ارزش‌گذاری تعدیل می‌کند.
+- `ConfidenceEstimator` چهار عامل را می‌سنجد و زیر آستانه، پاسخ با `supported=false` و `refusal_reasons` برمی‌گردد (بدون ذخیره در تاریخچه).
+- هر فایل مشابه یک `adjustments` شامل دلتای هر ویژگی دارد؛ `grid_adjustment` جمع آن‌هاست.
+- `RentalModel` روی `rental_listings` آموزش می‌بیند و اجارهٔ ماهانه و بازده ناخالص را برمی‌گرداند.
+
+```bash
+python -m app.scripts.import_points_of_interest pois.csv
+python -m app.scripts.import_rentals rentals.csv
+```
+
+## قابلیت‌های رقابتی
+
+- `GET /v1/model/accuracy` — دقت منتشرشده: خطای میانه، سهم داخل ۱۰٪ و ۱۵٪، اندازهٔ نمونهٔ بازآزمون (holdout زمانی ۲۰٪). زیر ۱۰ معامله عدد منتشر نمی‌شود.
+- `GET /v1/neighborhoods/{neighborhood}/trend?months=12` — میانهٔ ماهانهٔ قیمت هر متر و درصد تغییر.
+- `POST /v1/valuations/{id}/feedback` — ثبت قیمت واقعی فروش؛ برآورد اولیه بازنویسی نمی‌شود.
+- `POST /v1/valuations/{id}/review` و `GET /v1/review-requests` — صف کارشناسی انسانی.
+- `GET /v1/valuations/{id}/report` — گزارش JSON قابل دانلود با provenance و سلب مسئولیت.
+
 ## لاگ‌ها
 
 لاگ‌ها به‌صورت JSON و یک‌شیء در هر خط با `request_id`، مسیر، status و `duration_ms` نوشته می‌شوند. برای خروجی خوانا در توسعه:

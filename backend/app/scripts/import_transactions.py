@@ -9,7 +9,9 @@ import pandas as pd
 from app.ml.pricing_pipeline import FEATURE_COLUMNS
 
 REQUIRED_COLUMNS = [*FEATURE_COLUMNS, "sold_price"]
-OPTIONAL_COLUMNS = ["id", "sold_date", "source"]
+# Carried through when present. Dropping neighborhood or coordinates here would
+# silently strip the strongest predictors before they ever reach the database.
+OPTIONAL_COLUMNS = ["id", "sold_date", "source", "neighborhood", "city", "latitude", "longitude"]
 
 def normalize_transactions(source: Path, destination: Path) -> int:
     frame = pd.read_csv(source)
@@ -38,6 +40,24 @@ def normalize_transactions(source: Path, destination: Path) -> int:
         raise ValueError("year_built must be between 1300 and 1500")
     if (output["floor"] > output["total_floors"]).any():
         raise ValueError("floor cannot exceed total_floors")
+    # Coordinates are optional, but half a location is worse than none.
+    coordinates = [column for column in ("latitude", "longitude") if column in output.columns]
+    if coordinates:
+        for column in coordinates:
+            output[column] = pd.to_numeric(output[column], errors="coerce")
+        limits = {"latitude": 90, "longitude": 180}
+        for column in coordinates:
+            present = output[column].notna()
+            if output.loc[present, column].abs().gt(limits[column]).any():
+                raise ValueError(f"{column} must be between -{limits[column]} and {limits[column]}")
+        if len(coordinates) == 2:
+            both = output[coordinates[0]].notna() & output[coordinates[1]].notna()
+            neither = output[coordinates[0]].isna() & output[coordinates[1]].isna()
+            if not (both | neither).all():
+                raise ValueError("latitude and longitude must be provided together for every row")
+        elif output[coordinates[0]].notna().any():
+            raise ValueError("latitude and longitude must be provided together for every row")
+
     for score in ("light_score", "view_score", "access_score"):
         if not output[score].between(1, 5).all():
             raise ValueError(f"{score} must be between 1 and 5")
