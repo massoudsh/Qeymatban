@@ -85,6 +85,17 @@ docker compose up --build
 - تنها جایی که apt لازم است target `benchmark` است، چون wheel لایت‌جی‌بی‌ام `libgomp` را همراه ندارد؛ آن سرویس در پروفایل `tools` است و `docker compose up` عادی آن را build نمی‌کند.
 - کانتینر با root شروع می‌شود تا مالکیت volumeها را درست کند و سپس با `setuid` به کاربر `qeymatban` می‌افتد؛ `curl` و `gosu` در تصویر نیستند.
 
+### عیب‌یابی استارت کانتینر
+
+- اگر `qeymatban-backend-1` با کد خروج ۲ ری‌استارت می‌شود، ابتدا لاگ واقعی را ببینید: `docker compose logs backend`.
+- سرویس `backend` باید `target: runtime` داشته باشد. بدون آن، Docker آخرین stage فایل Dockerfile (یعنی `dev` که `CMD` آن `pytest` است) را می‌سازد و کانتینر به‌جای API تست را اجرا می‌کند؛ نتیجه یک ری‌استارت بی‌پایان با کد ۲ است.
+- اگر دیتابیس با `backend/migrations/001_init.sql` ساخته شده باشد، ستون `location` به‌صورت `NOT NULL` است و API آن را پر نمی‌کند. هنگام startup این محدودیت خودکار برداشته می‌شود؛ اگر نسخهٔ قدیمی را اجرا می‌کنید، همان migration را یک‌بار دستی اعمال کنید:
+
+  ```sql
+  ALTER TABLE properties ALTER COLUMN location DROP NOT NULL;
+  ```
+- نبود یا خرابی artifact مدل باعث توقف API نمی‌شود؛ در آن حالت `/health` سالم است و `POST /v1/valuations` پاسخ 503 می‌دهد تا مدل آموزش ببیند.
+
 ### وقتی Docker Hub در دسترس نیست
 
 اگر `registry-1.docker.io` جواب ندهد (`EOF` یا timeout)، هیچ ایمیج پایه‌ای pull نمی‌شود. نام همهٔ ایمیج‌ها قابل override است، پس بدون تغییر فایل‌ها می‌توانید از میرور استفاده کنید — در `.env`:

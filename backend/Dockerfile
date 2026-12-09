@@ -72,6 +72,10 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
 # (its lib_lightgbm.so has no RUNPATH), so this target needs the apt package.
 # It is opt-in via the `tools` compose profile, so the slow apt layer never
 # blocks a normal `docker compose up`.
+# NOTE: `runtime` must stay the default stage for the API image, so every other
+# stage after it is a variant that must be selected explicitly with
+# `--target`. compose.yaml pins `target: runtime`; a bare `docker build` would
+# otherwise produce whichever stage is last in this file.
 FROM runtime AS benchmark
 
 USER root

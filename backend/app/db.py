@@ -232,13 +232,45 @@ def upgrade_postgres_schema() -> list[str]:
                 if column not in existing:
                     connection.execute(text(statement))
                     added.append(f"{table}.{column}")
+
+        # The geo-complete schema (migrations/001_init.sql) declares
+        # `location GEOGRAPHY NOT NULL`, but the API never writes coordinates to
+        # that column: it uses latitude/longitude. Leaving the constraint in place
+        # makes every insert fail, which is exactly what breaks startup on a
+        # database initialised from that file.
+        added.extend(_relax_legacy_not_null(connection))
     return added
 
 
-def seed_demo_properties() -> None:
+def _relax_legacy_not_null(connection) -> list[str]:
+    """Drop NOT NULL from legacy geo columns the ORM does not populate."""
+    relaxed: list[str] = []
+    legacy = {"properties": ["location"]}
+    for table, columns in legacy.items():
+        rows = connection.execute(
+            text(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_name = :table AND is_nullable = 'NO'"
+            ),
+            {"table": table},
+        ).fetchall()
+        not_null = {row[0] for row in rows}
+        for column in columns:
+            if column in not_null:
+                connection.execute(text(f"ALTER TABLE {table} ALTER COLUMN {column} DROP NOT NULL"))
+                relaxed.append(f"{table}.{column} (nullable)")
+    return relaxed
+
+
+def seed_demo_properties() -> int:
+    """Insert demo rows when the table is empty. Returns the number inserted.
+
+    Demo data is a convenience, never a requirement: a schema mismatch here must
+    not stop the API from serving, so the caller handles failures.
+    """
     with SessionLocal() as session:
         if session.scalar(select(Property.id).limit(1)):
-            return
+            return 0
         demo = [
             ("آپارتمان دوخوابه، نیاوران", 148, 1400, 3, 5, 3, True, True, True, True, 5, 4, 5, 24_800_000_000),
             ("واحد نوساز، کامرانیه", 155, 1402, 5, 7, 3, True, True, True, False, 5, 5, 4, 27_200_000_000),
@@ -251,3 +283,4 @@ def seed_demo_properties() -> None:
             title, area, year, floor, total_floors, rooms, parking, elevator, storage, renovated, light, view, access, price = item
             session.add(Property(title=title, neighborhood="نیاوران", city="تهران", area_sqm=area, year_built=year, floor=floor, total_floors=total_floors, rooms=rooms, has_parking=parking, has_elevator=elevator, has_storage=storage, renovated=renovated, light_score=light, view_score=view, access_score=access, listed_price=price))
         session.commit()
+        return len(demo)

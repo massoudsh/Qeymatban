@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -9,10 +10,13 @@ import pandas as pd
 from .comparables import ADJUSTABLE_FEATURES, ComparablesFinder, build_adjustment_grid
 from .confidence import ConfidenceEstimator
 from .explain import explain_prediction
+from .features import NeighborhoodEncoder
 from .market_index import MarketIndex
-from .pricing_pipeline import PricingModel
+from .pricing_pipeline import STRUCTURAL_FEATURES, PricingModel
 from .rental import RentalModel, rental_estimate
 from .uncertainty import UncertaintyEstimator
+
+logger = logging.getLogger(__name__)
 
 
 class ValuationService:
@@ -171,7 +175,60 @@ class ValuationService:
         ):
             if not hasattr(service, attribute):
                 setattr(service, attribute, factory())
+
+        # A pricing model pickled before feature encoding existed lacks the
+        # attributes serving now relies on. Repair them so an older artifact keeps
+        # answering requests instead of raising AttributeError on the first call.
+        pricing = service.pricing_model
+        if not hasattr(pricing, "feature_names"):
+            # The booster is the authority on what it was trained with; guessing
+            # the structural list would mismatch an artifact trained on more.
+            pricing.feature_names = _trained_feature_names(pricing) or list(STRUCTURAL_FEATURES)
+        if not hasattr(pricing, "feature_defaults"):
+            # feature_baseline is a pandas Series, whose truthiness is ambiguous,
+            # so it must be checked against None explicitly.
+            baseline = getattr(pricing, "feature_baseline", None)
+            pricing.feature_defaults = (
+                {key: float(value) for key, value in baseline.items()} if baseline is not None else {}
+            )
+        if not hasattr(pricing, "encoder"):
+            pricing.encoder = NeighborhoodEncoder()
+        if not hasattr(pricing, "prepare"):
+            pricing.prepare = _legacy_prepare.__get__(pricing, type(pricing))
         return service
+
+
+def _trained_feature_names(pricing) -> list[str] | None:
+    """Read the feature order the underlying estimator was fitted on."""
+    model = getattr(pricing, "model", None)
+    if model is None:
+        return None
+
+    get_booster = getattr(model, "get_booster", None)
+    if callable(get_booster):
+        # Probing metadata on an artifact of unknown vintage; a model that cannot
+        # report its feature names simply falls through to the next strategy.
+        try:
+            names = get_booster().feature_names
+        except Exception as error:  # noqa: BLE001 - any estimator failure means "unknown"
+            logger.debug("booster feature names unavailable: %s", error)
+        else:
+            if names:
+                return [str(name) for name in names]
+
+    for attribute in ("feature_name_", "feature_names_"):  # LightGBM, CatBoost
+        names = getattr(model, attribute, None)
+        if names:
+            return [str(name) for name in names]
+    return None
+
+
+def _legacy_prepare(self, df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+    """``PricingModel.prepare`` for artifacts pickled before it existed."""
+    enriched = self.transform(df)
+    matrix = enriched.reindex(columns=self.feature_names)
+    imputed = [column for column in self.feature_names if column not in enriched.columns]
+    return matrix.fillna(self.feature_defaults), imputed
 
 
 def _first(frame: pd.DataFrame, column: str):
