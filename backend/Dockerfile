@@ -33,7 +33,10 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r /tmp/requirements-benchmark.txt
 
 
-FROM ${PYTHON_IMAGE} AS runtime
+# Shared application layer. Every variant below starts from here, and `runtime`
+# is deliberately the LAST stage so a bare `docker build` produces the API image
+# rather than a test or benchmark variant.
+FROM ${PYTHON_IMAGE} AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -56,27 +59,15 @@ COPY docker/entrypoint.py docker/wait_for_db.py /usr/local/bin/
 RUN mkdir -p /app/models /app/data /app/benchmarks \
     && chown -R qeymatban:qeymatban /app/models /app/data /app/benchmarks
 
-# Starts as root only to fix volume ownership, then execs as qeymatban (uid 10001).
-ENTRYPOINT ["python", "/usr/local/bin/entrypoint.py"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
-
 EXPOSE 8000
-
-# Uses the interpreter already in the image; no curl dependency.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)" || exit 1
 
 
 # Same image plus CatBoost/LightGBM for the model benchmark.
 # Unlike the XGBoost wheel, the LightGBM wheel does NOT vendor libgomp
 # (its lib_lightgbm.so has no RUNPATH), so this target needs the apt package.
-# It is opt-in via the `tools` compose profile, so the slow apt layer never
-# blocks a normal `docker compose up`.
-# NOTE: `runtime` must stay the default stage for the API image, so every other
-# stage after it is a variant that must be selected explicitly with
-# `--target`. compose.yaml pins `target: runtime`; a bare `docker build` would
-# otherwise produce whichever stage is last in this file.
-FROM runtime AS benchmark
+# Opt-in via the `tools` compose profile, so the slow apt layer never blocks a
+# normal `docker compose up`.
+FROM base AS benchmark
 
 USER root
 
@@ -87,8 +78,12 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 
 COPY --from=benchmark-builder /opt/venv /opt/venv
 
+ENTRYPOINT ["python", "/usr/local/bin/entrypoint.py"]
+CMD ["python", "-m", "app.scripts.benchmark_models", "--output-dir", "/app/benchmarks"]
 
-FROM runtime AS dev
+
+# Test image: same application code plus the dev dependencies.
+FROM base AS dev
 
 COPY --chown=qeymatban:qeymatban tests ./tests
 # requirements-dev.txt includes `-r requirements.txt`, resolved relative to /tmp.
@@ -96,5 +91,17 @@ COPY requirements.txt requirements-dev.txt /tmp/
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r /tmp/requirements-dev.txt
 
-# The entrypoint still drops to qeymatban before running the tests.
+ENTRYPOINT ["python", "/usr/local/bin/entrypoint.py"]
 CMD ["pytest", "-q", "-p", "no:cacheprovider", "tests"]
+
+
+# API image. Kept last on purpose: an untargeted `docker build` yields this one.
+FROM base AS runtime
+
+# Starts as root only to fix volume ownership, then execs as qeymatban (uid 10001).
+ENTRYPOINT ["python", "/usr/local/bin/entrypoint.py"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# Uses the interpreter already in the image; no curl dependency.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)" || exit 1

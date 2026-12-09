@@ -131,7 +131,8 @@ docker compose restart backend
 سرویس `benchmark` پروفایل `tools` دارد و فقط هنگام فراخوانی با `docker compose run` ساخته می‌شود؛ اگر فقط XGBoost را می‌سنجید، همان سرویس `backend` کافی است. TabPFN چون PyTorch را دانلود می‌کند اصلاً در تصاویر نیست؛ برای استفاده از آن:
 
 ```bash
-docker compose run --rm benchmark pip install "tabpfn>=2,<4"
+# The container runs as an unprivileged user, so install into the user site.
+docker compose run --rm benchmark python -m pip install --user "tabpfn>=2,<4"
 docker compose run --rm benchmark python -m app.scripts.benchmark_models --output-dir /app/benchmarks
 ```
 
