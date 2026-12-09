@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -62,12 +63,45 @@ def require_api_key(x_api_key: Annotated[str | None, Header()] = None) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     configure_logging()
-    create_tables()
-    if IS_POSTGRES:
-        upgrade_postgres_schema()
-    seed_demo_properties()
+    logger = logging.getLogger("qeymatban.startup")
+
+    # Table creation is the one step the API cannot serve without, so it is
+    # allowed to fail loudly with the real error instead of a bare exit code.
+    try:
+        create_tables()
+        if IS_POSTGRES:
+            applied = upgrade_postgres_schema()
+            if applied:
+                logger.info("schema upgraded: %s", ", ".join(applied))
+    except Exception:
+        logger.exception(
+            "database initialisation failed; check DATABASE_URL and that the "
+            "database is reachable, then restart"
+        )
+        raise
+
+    # Demo rows are optional. A legacy schema constraint must not take the API
+    # down, which is what happened when seeding ran against migrations/001_init.sql.
+    try:
+        inserted = seed_demo_properties()
+        if inserted:
+            logger.info("seeded %s demo properties", inserted)
+    except Exception:
+        logger.exception("demo seeding skipped; the API will start without demo data")
+
     model_path = Path(os.getenv("QEYMATBAN_MODEL_PATH", "models/current.joblib"))
-    app.state.valuation_service = ValuationService.load(model_path) if model_path.is_file() else None
+    app.state.valuation_service = None
+    if model_path.is_file():
+        try:
+            app.state.valuation_service = ValuationService.load(model_path)
+            logger.info("loaded model artifact %s", model_path)
+        except Exception:
+            # A corrupt or incompatible artifact must not stop the API: the health
+            # endpoint and the dashboard stay usable, and valuations return 503
+            # until a valid model is trained.
+            logger.exception("could not load model artifact %s; valuations will return 503", model_path)
+    else:
+        logger.warning("no model artifact at %s; POST /v1/valuations will return 503", model_path)
     yield
 
 

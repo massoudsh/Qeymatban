@@ -58,10 +58,16 @@ def main() -> int:
         os.setuid(APP_UID)
         os.environ["HOME"] = "/home/qeymatban"
 
-    command = sys.argv[1:]
-    if not command:
-        print("entrypoint: no command given", file=sys.stderr)
-        return 2
+    # Falling back to the default server keeps the container alive even if the
+    # image CMD is lost or overridden with an empty value, instead of exiting 2.
+    command = sys.argv[1:] or [
+        "uvicorn",
+        "app.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        os.environ.get("PORT", "8000"),
+    ]
     os.execvp(command[0], command)
     return 1  # unreachable
 
