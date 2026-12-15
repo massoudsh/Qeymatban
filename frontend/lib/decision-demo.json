@@ -1,0 +1,516 @@
+{
+  "saadat": {
+    "subject": {
+      "city": "تهران",
+      "neighborhood": "سعادت‌آباد",
+      "area": 92,
+      "age": 8,
+      "parking": true
+    },
+    "modes": {
+      "buy": {
+        "mode": "buy",
+        "supported": true,
+        "action": "above",
+        "low": 17664000000,
+        "mid": 18952000000,
+        "high": 20424000000,
+        "offer": 20976000000,
+        "gap": 0.1068,
+        "rent_rate": null,
+        "comparable_count": 10,
+        "contract_count": 5,
+        "sources": [
+          {
+            "provider": "دفاتر مشاور املاک",
+            "kind": "broker",
+            "count": 2,
+            "weight": 0.198,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-17",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "فید مجاز آگهی",
+            "kind": "listing",
+            "count": 2,
+            "weight": 0.0976,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-05",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "قراردادهای ثبت‌شده",
+            "kind": "contract",
+            "count": 5,
+            "weight": 0.6557,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-12-07",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "گزارش محلی",
+            "kind": "community",
+            "count": 1,
+            "weight": 0.0487,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-09",
+            "reference": "نمونهٔ ساختگی"
+          }
+        ],
+        "context": [
+          {
+            "provider": "مرکز آمار ایران",
+            "kind": "statistics",
+            "change": 0.045,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          },
+          {
+            "provider": "وزارت راه و شهرسازی",
+            "kind": "housing",
+            "change": 0.032,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          },
+          {
+            "provider": "صنف مشاوران املاک",
+            "kind": "guild",
+            "change": 0.021,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          }
+        ],
+        "as_of": "2026-12-15"
+      },
+      "price": {
+        "mode": "price",
+        "supported": true,
+        "action": "reference",
+        "low": 17664000000,
+        "mid": 18952000000,
+        "high": 20424000000,
+        "offer": null,
+        "gap": null,
+        "rent_rate": null,
+        "comparable_count": 10,
+        "contract_count": 5,
+        "sources": [
+          {
+            "provider": "دفاتر مشاور املاک",
+            "kind": "broker",
+            "count": 2,
+            "weight": 0.198,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-17",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "فید مجاز آگهی",
+            "kind": "listing",
+            "count": 2,
+            "weight": 0.0976,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-05",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "قراردادهای ثبت‌شده",
+            "kind": "contract",
+            "count": 5,
+            "weight": 0.6557,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-12-07",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "گزارش محلی",
+            "kind": "community",
+            "count": 1,
+            "weight": 0.0487,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-09",
+            "reference": "نمونهٔ ساختگی"
+          }
+        ],
+        "context": [
+          {
+            "provider": "مرکز آمار ایران",
+            "kind": "statistics",
+            "change": 0.045,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          },
+          {
+            "provider": "وزارت راه و شهرسازی",
+            "kind": "housing",
+            "change": 0.032,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          },
+          {
+            "provider": "صنف مشاوران املاک",
+            "kind": "guild",
+            "change": 0.021,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          }
+        ],
+        "as_of": "2026-12-15"
+      },
+      "rent": {
+        "mode": "rent",
+        "supported": true,
+        "action": "within",
+        "low": 39480000,
+        "mid": 42000000,
+        "high": 46620000,
+        "offer": 42000000,
+        "gap": 0.0,
+        "rent_rate": 0.03,
+        "comparable_count": 10,
+        "contract_count": 5,
+        "sources": [
+          {
+            "provider": "دفاتر مشاور املاک",
+            "kind": "broker",
+            "count": 2,
+            "weight": 0.1923,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-17",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "فید مجاز آگهی",
+            "kind": "listing",
+            "count": 2,
+            "weight": 0.0906,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-05",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "قراردادهای ثبت‌شده",
+            "kind": "contract",
+            "count": 5,
+            "weight": 0.6708,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-12-07",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "گزارش محلی",
+            "kind": "community",
+            "count": 1,
+            "weight": 0.0463,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-09",
+            "reference": "نمونهٔ ساختگی"
+          }
+        ],
+        "context": [
+          {
+            "provider": "مرکز آمار ایران",
+            "kind": "statistics",
+            "change": 0.045,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          },
+          {
+            "provider": "وزارت راه و شهرسازی",
+            "kind": "housing",
+            "change": 0.032,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          },
+          {
+            "provider": "صنف مشاوران املاک",
+            "kind": "guild",
+            "change": 0.021,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          }
+        ],
+        "as_of": "2026-12-15"
+      }
+    }
+  },
+  "poonak": {
+    "subject": {
+      "city": "تهران",
+      "neighborhood": "پونک",
+      "area": 76,
+      "age": 15,
+      "parking": false
+    },
+    "modes": {
+      "buy": {
+        "mode": "buy",
+        "supported": true,
+        "action": "above",
+        "low": 9984000000,
+        "mid": 10712000000,
+        "high": 11544000000,
+        "offer": 11856000000,
+        "gap": 0.1068,
+        "rent_rate": null,
+        "comparable_count": 10,
+        "contract_count": 5,
+        "sources": [
+          {
+            "provider": "دفاتر مشاور املاک",
+            "kind": "broker",
+            "count": 2,
+            "weight": 0.1986,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-17",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "فید مجاز آگهی",
+            "kind": "listing",
+            "count": 2,
+            "weight": 0.0966,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-05",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "قراردادهای ثبت‌شده",
+            "kind": "contract",
+            "count": 5,
+            "weight": 0.6562,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-12-07",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "گزارش محلی",
+            "kind": "community",
+            "count": 1,
+            "weight": 0.0486,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-09",
+            "reference": "نمونهٔ ساختگی"
+          }
+        ],
+        "context": [
+          {
+            "provider": "مرکز آمار ایران",
+            "kind": "statistics",
+            "change": 0.045,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          },
+          {
+            "provider": "وزارت راه و شهرسازی",
+            "kind": "housing",
+            "change": 0.032,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          },
+          {
+            "provider": "صنف مشاوران املاک",
+            "kind": "guild",
+            "change": 0.021,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          }
+        ],
+        "as_of": "2026-12-15"
+      },
+      "price": {
+        "mode": "price",
+        "supported": true,
+        "action": "reference",
+        "low": 9984000000,
+        "mid": 10712000000,
+        "high": 11544000000,
+        "offer": null,
+        "gap": null,
+        "rent_rate": null,
+        "comparable_count": 10,
+        "contract_count": 5,
+        "sources": [
+          {
+            "provider": "دفاتر مشاور املاک",
+            "kind": "broker",
+            "count": 2,
+            "weight": 0.1986,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-17",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "فید مجاز آگهی",
+            "kind": "listing",
+            "count": 2,
+            "weight": 0.0966,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-05",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "قراردادهای ثبت‌شده",
+            "kind": "contract",
+            "count": 5,
+            "weight": 0.6562,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-12-07",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "گزارش محلی",
+            "kind": "community",
+            "count": 1,
+            "weight": 0.0486,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-09",
+            "reference": "نمونهٔ ساختگی"
+          }
+        ],
+        "context": [
+          {
+            "provider": "مرکز آمار ایران",
+            "kind": "statistics",
+            "change": 0.045,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          },
+          {
+            "provider": "وزارت راه و شهرسازی",
+            "kind": "housing",
+            "change": 0.032,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          },
+          {
+            "provider": "صنف مشاوران املاک",
+            "kind": "guild",
+            "change": 0.021,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          }
+        ],
+        "as_of": "2026-12-15"
+      },
+      "rent": {
+        "mode": "rent",
+        "supported": true,
+        "action": "within",
+        "low": 27260000,
+        "mid": 29000000,
+        "high": 32190000,
+        "offer": 29000000,
+        "gap": 0.0,
+        "rent_rate": 0.03,
+        "comparable_count": 10,
+        "contract_count": 5,
+        "sources": [
+          {
+            "provider": "دفاتر مشاور املاک",
+            "kind": "broker",
+            "count": 2,
+            "weight": 0.1929,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-17",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "فید مجاز آگهی",
+            "kind": "listing",
+            "count": 2,
+            "weight": 0.0897,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-05",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "قراردادهای ثبت‌شده",
+            "kind": "contract",
+            "count": 5,
+            "weight": 0.6713,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-12-07",
+            "reference": "نمونهٔ ساختگی"
+          },
+          {
+            "provider": "گزارش محلی",
+            "kind": "community",
+            "count": 1,
+            "weight": 0.0461,
+            "cases": 0,
+            "error": null,
+            "observed": "2026-11-09",
+            "reference": "نمونهٔ ساختگی"
+          }
+        ],
+        "context": [
+          {
+            "provider": "مرکز آمار ایران",
+            "kind": "statistics",
+            "change": 0.045,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          },
+          {
+            "provider": "وزارت راه و شهرسازی",
+            "kind": "housing",
+            "change": 0.032,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          },
+          {
+            "provider": "صنف مشاوران املاک",
+            "kind": "guild",
+            "change": 0.021,
+            "observed": "2026-11-15",
+            "reference": "انتساب نمایشی؛ آمار رسمی نیست",
+            "scope": "city"
+          }
+        ],
+        "as_of": "2026-12-15"
+      }
+    }
+  }
+}

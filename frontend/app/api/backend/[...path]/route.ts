@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 // Only these backend paths may be reached through the browser-facing proxy.
 // Everything else stays server-side, so the BFF cannot be used as an open relay.
 const GET_ALLOWED = [/^model\/accuracy$/, /^neighborhoods\/[^/]+\/trend$/, /^valuations\/[^/]+\/report$/];
-const POST_ALLOWED = [/^valuations\/[^/]+\/(feedback|review)$/];
+const POST_ALLOWED = [/^decisions$/, /^valuations\/[^/]+\/(feedback|review)$/];
 
 function isAllowed(path: string, method: string): boolean {
   const rules = method === "POST" ? POST_ALLOWED : GET_ALLOWED;

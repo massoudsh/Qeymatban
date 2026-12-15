@@ -3,6 +3,7 @@ import logging
 import os
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
@@ -25,9 +26,11 @@ from app.db import (
 )
 from app.logging_config import RequestContextMiddleware, configure_logging
 from app.ml.dataset import load_points_of_interest
+from app.ml.decision import decide
 from app.ml.insights import compute_accuracy, neighborhood_supply, neighborhood_trend
 from app.ml.location import location_features
 from app.ml.valuation_service import ValuationService
+from app.schemas.decision import DecisionRequest
 from app.schemas.valuation import (
     AccuracyDisclosure,
     DashboardStatsResponse,
@@ -48,6 +51,7 @@ from app.schemas.valuation import (
     ValuationRequest,
     ValuationResponse,
 )
+from app.scripts.import_decision_feeds import load_snapshot
 
 
 def _configured_api_keys() -> set[str]:
@@ -118,6 +122,22 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-API-Key"],
 )
+
+
+@lru_cache(maxsize=2)
+def _decision_snapshot(path: Path, revision: tuple[int, int, int]):
+    return load_snapshot(path)
+
+
+@app.post("/v1/decisions", dependencies=[Depends(require_api_key)])
+def market_decision(payload: DecisionRequest) -> dict:
+    path = Path(os.getenv("QEYMATBAN_DECISION_SNAPSHOT", "data/decisions.json"))
+    try:
+        info = path.stat()
+        observations, outcomes = _decision_snapshot(path, (info.st_ino, info.st_mtime_ns, info.st_size))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(status_code=503, detail="فید تأییدشدهٔ بازار در دسترس نیست") from exc
+    return decide(observations, outcomes, today=datetime.now(UTC).date(), **payload.model_dump())
 
 
 def _history_item(valuation: Valuation, property_record: Property) -> ValuationHistoryItem:
