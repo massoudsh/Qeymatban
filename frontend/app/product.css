@@ -4,3 +4,9 @@
 @media(max-width:760px){.productHero,.demoGrid,.productFilm{grid-template-columns:1fr;gap:20px}.productHero{padding-block:35px}.heroScene{height:300px}.methodGrid{grid-template-columns:1fr}.productMethod,.productFilm{padding-block:36px}}@media(max-width:455px){.productWrap{width:calc(100% - 28px)}.productNav nav{gap:9px}.productNav nav>a:first-child{display:none}.productNav nav .productAction{padding:6px 9px}.tileTop{right:4%}.tileBottom{left:4%}}
 
 .liveFields{border:0;padding:0;margin:0;min-inline-size:0}.liveFields legend{padding:0;margin-bottom:10px}
+.productHero{min-height:0;padding-block:clamp(28px,5vw,56px)}
+.heroScene{height:clamp(280px,30vw,340px)}
+.productActions>a:not(.productAction){padding-block:10px;text-decoration:underline;text-underline-offset:4px}
+.productFilm video{display:block;object-fit:contain;border:1px solid var(--line)}
+@media(max-width:760px){.heroScene{height:180px}.building{top:22%;scale:.62;transform-origin:top}.tileTop{top:15%}.tileBottom{bottom:13%}}
+@media(max-width:360px){.productNav nav{font-size:.77rem}.productBrand{font-size:1.04rem}}

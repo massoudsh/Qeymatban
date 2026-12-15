@@ -31,7 +31,13 @@ export default function Home() {
           <article><span>۰۳</span><h3>وزن قابل بررسی</h3><p>نتایج تأییدشده نشان می‌دهند برآوردهای هر منبع چقدر به قرارداد نهایی نزدیک بوده‌اند. آمار رسمی برای شناخت روند جدا نمایش داده می‌شود.</p></article>
         </div>
       </section>
-      <section className="productFilm" id="film"><div><span className="productEyebrow">معرفی کوتاه</span><h2>قیمت‌بان در ۱۰ ثانیه</h2><p>نگاهی به نقش قیمت‌بان در گفت‌وگوی خریدار و مشاور املاک.</p></div><video controls playsInline preload="none" aria-label="ویدیوی معرفی قیمت‌بان" src="/demo/qeymatban.mp4" /></section>
+      <section className="productFilm" id="film" aria-labelledby="film-title">
+        <div><span className="productEyebrow">معرفی کوتاه · ۱۰ ثانیه</span><h2 id="film-title">قیمت‌بان در یک نگاه</h2><p>یک مشاور و یک زوج در آپارتمانی در تهران، بازهٔ قیمت را روی تبلت بررسی می‌کنند. پیام ویدیو: «قیمت ملک، با دلیل روشن».</p></div>
+        <video controls playsInline preload="none" poster="/demo/qeymatban-poster.webp" aria-labelledby="film-title">
+          <source src="/demo/qeymatban.mp4" type="video/mp4" />
+          <a href="/demo/qeymatban.mp4">دریافت ویدیوی معرفی</a>
+        </video>
+      </section>
     </main>
     <footer className="productFooter productWrap"><Link className="productBrand" href="/">قیمت‌بان</Link><span>تصمیم‌یار ملک؛ نه جایگزین ارزیابی کارشناس.</span></footer>
   </div>;
