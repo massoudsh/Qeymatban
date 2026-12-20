@@ -10,3 +10,4 @@
 .productFilm video{display:block;object-fit:contain;border:1px solid var(--line)}
 @media(max-width:760px){.heroScene{height:180px}.building{top:22%;scale:.62;transform-origin:top}.tileTop{top:15%}.tileBottom{bottom:13%}}
 @media(max-width:360px){.productNav nav{font-size:.77rem}.productBrand{font-size:1.04rem}}
+@media(max-width:455px){.productNav nav>a:first-child[href="/compare"]{display:inline}.productNav nav>a:first-child[href="/compare"]+a{display:none}}

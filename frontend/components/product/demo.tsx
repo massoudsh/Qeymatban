@@ -108,7 +108,7 @@ export function ProductDemo() {
             </details>
           </section>
         </div>
-        <footer className="studioFooter"><p>این اعداد نمایشی‌اند و قیمت واقعی بازار نیستند.</p><Link href="/decision">تحلیل ملک خودتان <span aria-hidden="true">←</span></Link></footer>
+        <footer className="studioFooter"><p>این اعداد نمایشی‌اند و قیمت واقعی بازار نیستند.</p><Link href="/compare">مقایسهٔ ملک و بودجه <span aria-hidden="true">←</span></Link><Link href="/decision">تحلیل ملک خودتان <span aria-hidden="true">←</span></Link></footer>
       </div>
     </section>
   );
