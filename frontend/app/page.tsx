@@ -6,7 +6,7 @@ export default function Home() {
   return <div className="productPage">
     <header className="productNav productWrap">
       <Link className="productBrand" href="/"><span aria-hidden="true">ق</span>قیمت‌بان</Link>
-      <nav aria-label="ناوبری سایت"><a href="#method">روش تحلیل</a><Link href="/office">پنل دفتر</Link><Link className="productAction secondary" href="/decision">تحلیل بازار <span aria-hidden="true">↖</span></Link></nav>
+      <nav aria-label="ناوبری سایت"><Link href="/compare">مقایسهٔ ملک</Link><Link href="/office">پنل دفتر</Link><Link className="productAction secondary" href="/decision">تحلیل بازار <span aria-hidden="true">↖</span></Link></nav>
     </header>
     <main className="productWrap">
       <section className="productHero" aria-labelledby="product-title">
