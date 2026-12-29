@@ -16,7 +16,7 @@ def demo() -> dict:
         ("saadat", "سعادت‌آباد", 92, 8, True, 18_400_000_000, 42_000_000),
         ("poonak", "پونک", 76, 15, False, 10_400_000_000, 29_000_000),
     ):
-        subject = dict(city="تهران", neighborhood=neighborhood, area=area, age=age, parking=parking)
+        subject = {"city": "تهران", "neighborhood": neighborhood, "area": area, "age": age, "parking": parking}
         rows = []
         for market, target in (("sale", sale), ("rent", rent)):
             for i, (kind, provider, ratio) in enumerate((
