@@ -4,21 +4,21 @@
 .studioBadge,.studioFinding{display:inline-block;border-radius:20px;padding:4px 11px;font-size:.78rem;font-weight:700}
 .studioBadge{border:1px solid var(--line);color:var(--mint)}
 .studioFrame{overflow:hidden;border:1px solid #416b60;border-radius:22px;background:#102822;box-shadow:0 24px 65px #0004}
-.studioFrame button,.studioProperty select{min-block-size:44px;font:inherit;cursor:pointer}
+.studioFrame button{min-block-size:44px;font:inherit;cursor:pointer}
 .studioModes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:8px;background:#0e211d;border-block-end:1px solid #395e53}
-.studioModes button,.studioPresets button{border:1px solid transparent;border-radius:8px;background:transparent;color:inherit;font-weight:700}
+.studioModes button,.studioPresets button{border:1px solid transparent;border-radius:12px;background:transparent;color:inherit;font-weight:700}
 .studioModes button{color:var(--muted)}
 .studioModes button:hover,.studioPresets button:hover{border-color:#628c7e}
 .studioModes button[aria-pressed=true]{background:#24483d;color:var(--mint);border-color:#578877}
 .studioGrid{display:grid;grid-template-columns:minmax(0, .86fr) minmax(0,1.14fr)}
 .studioControls,.studioReport{padding:clamp(16px,3.8vw,36px);min-inline-size:0}
 .studioStep{display:flex;align-items:center;gap:9px}
-.studioStep span{display:grid;place-items:center;inline-size:31px;block-size:31px;border-radius:8px;background:#23463d;color:var(--mint);font-size:.76rem;font-weight:700;flex:none}
+.studioStep span{display:grid;place-items:center;inline-size:31px;block-size:31px;border-radius:12px;background:#23463d;color:var(--mint);font-size:.76rem;font-weight:700;flex:none}
 .studioStep h3{margin:0;font-size:.96rem}
-.studioProperty{display:grid;gap:5px;margin-block:16px 12px;color:var(--muted);font-size:.82rem}
-.studioProperty select{inline-size:100%;border:1px solid #567d70;border-radius:8px;background:#0e211d;color:var(--ink);color-scheme:dark;padding-inline:10px}
+.studioProperty{display:grid;gap:6px;margin-block:16px 12px;color:var(--muted);font-size:.82rem}
+.studioProperty .combo{inline-size:100%}
 .studioFacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-block:0 22px}
-.studioFacts div{padding:7px 8px;border:1px solid var(--line);border-radius:8px}
+.studioFacts div{padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:#0e211d}
 .studioFacts dt,.studioHint,.studioAmount>span{font-size:.76rem;color:var(--muted)}
 .studioFacts dd{margin:3px 0 0;font-size:.81rem;font-weight:700}
 .studioOffer{border-block-start:1px solid var(--line);padding-block-start:18px}
@@ -47,4 +47,4 @@
 .studioSource{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-block-end:1px solid #d6e1d9}.studioSource small{display:block;color:#3e5a50}.studioWeight{width:clamp(66px,22%,110px);flex:none}.studioWeight>span,.studioWeight i{display:block;height:4px;border-radius:10px;background:#d2dfd5}.studioWeight i{background:#367f68}
 .studioFooter{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;padding:10px clamp(16px,3.8vw,36px);border-block-start:1px solid #395e53}.studioFooter p{font-size:.77rem}.studioFooter a{color:var(--mint);font-size:.85rem;font-weight:700;padding-block:5px;text-decoration:underline;text-underline-offset:4px}
 @media(max-width:720px){.studioGrid{grid-template-columns:1fr}.studioHeader{margin-block-end:14px}.studioFacts{margin-block-end:16px}.studioReport{border-block-start:1px solid var(--line)}}
-@media(forced-colors:active){.studioRange,.studioMid,.studioMarker,.studioLegend i{forced-color-adjust:none;background:CanvasText}.studioMarker{background:Highlight;border-color:Canvas;outline-color:Highlight}.studioModes button[aria-pressed=true],.studioPresets button[aria-pressed=true]{border-color:Highlight}}
+@media(forced-colors:active){.studioRange,.studioMid,.studioMarker,.studioLegend i{forced-color-adjust:none;background:CanvasText}.studioMarker{background:Highlight;border-color:Canvas;outline-color:Highlight}.studioModes button[aria-pressed=true],.studioPresets button[aria-pressed=true]{border-color:var(--mint)}}

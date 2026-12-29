@@ -5,6 +5,7 @@ import { useState } from "react";
 import data from "../../lib/decision-demo.json";
 import { chartPositions, offerPosition, scenarioOffer, type Preset } from "../../lib/demo-scenario";
 import { integer } from "./decision-result";
+import { Combobox } from "../ui/combobox";
 import "./demo.css";
 
 const modes = {
@@ -58,9 +59,17 @@ export function ProductDemo() {
         <div className="studioGrid">
           <div className="studioControls">
             <div className="studioStep"><span>۰۱</span><h3>ملک نمونه</h3></div>
-            <label className="studioProperty">محله<select value={sample} onChange={event => { setSample(event.target.value as Sample); setPreset("example"); }}>
-              {Object.entries(data).map(([key, { subject: property }]) => <option key={key} value={key}>{property.neighborhood}، {property.city}</option>)}
-            </select></label>
+            <div className="studioProperty">
+              <Combobox
+                label="محله"
+                value={sample}
+                onChange={next => { setSample(next as Sample); setPreset("example"); }}
+                options={Object.entries(data).map(([key, { subject: property }]) => ({
+                  value: key,
+                  label: `${property.neighborhood}، ${property.city}`,
+                }))}
+              />
+            </div>
             <dl className="studioFacts">
               <div><dt>متراژ</dt><dd>{integer.format(subject.area)} مترمربع</dd></div>
               <div><dt>سن بنا</dt><dd>{integer.format(subject.age)} سال</dd></div>

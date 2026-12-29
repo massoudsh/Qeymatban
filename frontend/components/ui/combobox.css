@@ -1,0 +1,29 @@
+.combo{position:relative;display:grid;gap:6px;min-inline-size:0;color:var(--ink,#effdf9);font:inherit}
+.comboLabel{color:var(--muted,#9ab5b0);font-size:.82rem;font-weight:600}
+.comboTrigger{display:flex;align-items:center;justify-content:space-between;gap:10px;inline-size:100%;min-block-size:46px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--line,#31554e) 82%,#ffffff 18%);border-radius:14px;background:linear-gradient(180deg,#123029,#0c211d);color:var(--ink,#effdf9);font:inherit;text-align:start;cursor:pointer;box-shadow:inset 0 1px 0 #ffffff12,0 6px 18px #0000002e;transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease,transform .12s ease}
+.comboTrigger:hover{border-color:#5c8f81;background:linear-gradient(180deg,#16382f,#0e2620)}
+.comboTrigger:active{transform:translateY(1px)}
+.comboTrigger:focus-visible{outline:none;border-color:var(--mint,#95f5d8);box-shadow:0 0 0 3px color-mix(in srgb,var(--mint,#95f5d8) 28%,transparent),0 8px 22px #00000033}
+.combo[data-open] .comboTrigger{border-color:var(--mint,#95f5d8);box-shadow:0 0 0 3px color-mix(in srgb,var(--mint,#95f5d8) 22%,transparent)}
+.comboTrigger:disabled,.combo[data-disabled] .comboTrigger{opacity:.55;cursor:not-allowed}
+.comboValue,.comboPlaceholder{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-inline-size:0}
+.comboPlaceholder{color:var(--muted,#9ab5b0)}
+.comboChevron{flex:none;inline-size:18px;block-size:18px;color:var(--mint,#95f5d8);transition:transform .18s ease}
+.combo[data-open] .comboChevron{transform:rotate(180deg)}
+.comboHint{color:var(--muted,#9ab5b0);font-size:.76rem}
+.comboPanel{position:absolute;inset-inline:0;inset-block-start:calc(100% + 8px);z-index:40;overflow:hidden;border:1px solid #4f7a6e;border-radius:16px;background:#0b1e1a;box-shadow:0 24px 60px #00000075,0 2px 0 #ffffff0d inset;animation:comboIn .14s ease-out}
+@keyframes comboIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.comboSearch{inline-size:calc(100% - 16px);margin:8px 8px 4px;min-block-size:40px;padding:8px 12px;border:1px solid #3e655b;border-radius:11px;background:#0f2722;color:var(--ink,#effdf9);font:inherit}
+.comboSearch:focus-visible{outline:none;border-color:var(--mint,#95f5d8);box-shadow:0 0 0 3px #95f5d83a}
+.comboList{list-style:none;margin:0;padding:6px;max-block-size:260px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#3e655b transparent}
+.comboOption{display:flex;align-items:center;gap:10px;padding:10px 10px;border-radius:10px;color:var(--ink,#effdf9);cursor:pointer;line-height:1.5}
+.comboOption[data-active]{background:#17362e}
+.comboOption[aria-selected=true]{background:color-mix(in srgb,var(--mint,#95f5d8) 14%,#102922);color:var(--mint,#95f5d8);font-weight:700}
+.comboOption[aria-selected=true][data-active]{background:color-mix(in srgb,var(--mint,#95f5d8) 22%,#102922)}
+.comboCheck{display:grid;place-items:center;flex:none;inline-size:18px;block-size:18px;border:1px solid #476f64;border-radius:50%}
+.comboCheck svg{inline-size:13px;block-size:13px}
+.comboOption[aria-selected=true] .comboCheck{border-color:currentColor}
+.comboOptionText{display:grid;gap:2px;min-inline-size:0}
+.comboOptionText small{color:var(--muted,#9ab5b0);font-size:.74rem;font-weight:400}
+.comboEmpty{padding:12px 10px;color:var(--muted,#9ab5b0);font-size:.84rem;text-align:center}
+@media (prefers-reduced-motion:reduce){.comboTrigger,.comboChevron{transition:none}.comboPanel{animation:none}}
